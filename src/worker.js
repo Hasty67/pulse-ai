@@ -1,7 +1,7 @@
 
 /* =====================================
    PULSE AI — YOUTUBE OAUTH WORKER
-   Version 0.2.0
+   Version 0.2.1 — Diagnostic enabled
 ===================================== */
 
 const REDIRECT_URI =
@@ -158,7 +158,6 @@ async function handleYouTubeCallback(request, env) {
     );
   }
 
-  // Preserve an existing refresh token if Google does not return a new one.
   const previous = await env.PULSE_AI_TOKENS.get(
     TOKEN_KEY,
     "json"
@@ -168,7 +167,6 @@ async function handleYouTubeCallback(request, env) {
     tokens.refresh_token = previous.refresh_token;
   }
 
-  // Retrieve the connected YouTube channel.
   const channelResponse = await fetch(
     "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
     {
@@ -218,8 +216,18 @@ export default {
       return json({
         success: true,
         application: "PULSE AI",
-        version: "0.2.0",
+        version: "0.2.1",
         status: "online"
+      });
+    }
+
+    // SAFE CONFIGURATION DIAGNOSTIC
+    if (url.pathname === "/api/diagnostic") {
+      return json({
+        client_id_found: Boolean(env.YOUTUBE_CLIENT_ID),
+        client_secret_found: Boolean(env.YOUTUBE_CLIENT_SECRET),
+        kv_binding_found: Boolean(env.PULSE_AI_TOKENS),
+        status: "diagnostic_complete"
       });
     }
 
