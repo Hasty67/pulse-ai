@@ -1,0 +1,456 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#09090f">
+  <meta name="description" content="PULSE AI — Your intelligent social media publishing command center.">
+
+  <title>PULSE AI — Creator Command Center</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+<div class="app-shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+
+    <a href="#" class="brand">
+      <span class="brand-icon">P</span>
+      <span>PULSE<span class="brand-light"> AI</span></span>
+    </a>
+
+    <div class="workspace-label">WORKSPACE</div>
+
+    <nav class="navigation">
+      <a href="#dashboard" class="nav-link active" data-page="dashboard">
+        <span>⌂</span> Overview
+      </a>
+
+      <a href="#library" class="nav-link" data-page="library">
+        <span>▣</span> Video Library
+      </a>
+
+      <a href="#schedule" class="nav-link" data-page="schedule">
+        <span>▦</span> Schedule
+      </a>
+
+      <a href="#channels" class="nav-link" data-page="channels">
+        <span>◉</span> Connected Channels
+      </a>
+
+      <a href="#analytics" class="nav-link" data-page="analytics">
+        <span>↗</span> Analytics
+      </a>
+    </nav>
+
+    <div class="workspace-label second-label">MANAGEMENT</div>
+
+    <nav class="navigation">
+      <a href="#settings" class="nav-link" data-page="settings">
+        <span>⚙</span> Settings
+      </a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <div class="upgrade-card">
+        <div class="upgrade-icon">✦</div>
+        <h3>Unlock your potential</h3>
+        <p>More channels. More automation. More growth.</p>
+        <button class="upgrade-btn" id="upgradeBtn">Explore plans ↗</button>
+      </div>
+
+      <div class="profile">
+        <div class="avatar">S</div>
+        <div class="profile-info">
+          <strong>Creator Account</strong>
+          <span>Free workspace</span>
+        </div>
+        <span class="profile-menu">···</span>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+
+    <header class="topbar">
+      <button class="mobile-menu" id="menuBtn">☰</button>
+
+      <div class="breadcrumb">
+        Workspace <span>/</span> <strong id="breadcrumbName">Overview</strong>
+      </div>
+
+      <div class="topbar-right">
+        <span class="system-status">
+          <span class="status-dot"></span> System online
+        </span>
+        <button class="notification-btn" aria-label="Notifications">♧</button>
+        <div class="avatar small-avatar">S</div>
+      </div>
+    </header>
+
+    <!-- DASHBOARD PAGE -->
+    <section class="page active-page" id="dashboard">
+
+      <div class="welcome-row">
+        <div>
+          <div class="eyebrow">YOUR CONTENT COMMAND CENTER</div>
+          <h1>Good to see you, Creator <span class="wave">✦</span></h1>
+          <p class="subtitle">Everything you create. Everything you publish. One place.</p>
+        </div>
+
+        <button class="primary-btn" id="uploadBtn">
+          <span>＋</span> Add video
+        </button>
+      </div>
+
+      <!-- STATS -->
+      <div class="stats-grid">
+
+        <div class="stat-card">
+          <div class="stat-top">
+            <span>Total videos</span>
+            <span class="stat-icon purple">▣</span>
+          </div>
+          <h2 id="totalVideos">0</h2>
+          <p>Your content library</p>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-top">
+            <span>Scheduled posts</span>
+            <span class="stat-icon blue">◷</span>
+          </div>
+          <h2 id="scheduledPosts">0</h2>
+          <p>Waiting to be published</p>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-top">
+            <span>Published posts</span>
+            <span class="stat-icon green">↗</span>
+          </div>
+          <h2 id="publishedPosts">0</h2>
+          <p>Successfully published</p>
+        </div>
+
+        <div class="stat-card">
+          <div class="stat-top">
+            <span>Connected channels</span>
+            <span class="stat-icon orange">◎</span>
+          </div>
+          <h2 id="connectedChannels">0</h2>
+          <p>Social accounts connected</p>
+        </div>
+
+      </div>
+
+      <!-- CONTENT AREA -->
+      <div class="content-grid">
+
+        <div class="panel activity-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Publishing activity</h2>
+              <p>Your latest content operations</p>
+            </div>
+            <button class="text-btn" data-go="schedule">View schedule →</button>
+          </div>
+
+          <div id="activityList" class="activity-list">
+            <div class="empty-state">
+              <div class="empty-icon">◷</div>
+              <h3>No activity yet</h3>
+              <p>Your publishing activity will appear here.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel connection-panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Social channels</h2>
+              <p>Manage your platforms</p>
+            </div>
+          </div>
+
+          <div class="channel-row">
+            <div class="platform-icon youtube">▶</div>
+            <div class="channel-details">
+              <strong>YouTube</strong>
+              <span id="youtubeStatus">Not connected</span>
+            </div>
+            <span class="channel-indicator" id="youtubeIndicator"></span>
+          </div>
+
+          <div class="channel-row">
+            <div class="platform-icon instagram">◎</div>
+            <div class="channel-details">
+              <strong>Instagram</strong>
+              <span>Coming soon</span>
+            </div>
+            <span class="coming-soon">Soon</span>
+          </div>
+
+          <div class="channel-row">
+            <div class="platform-icon tiktok">♪</div>
+            <div class="channel-details">
+              <strong>TikTok</strong>
+              <span>Coming soon</span>
+            </div>
+            <span class="coming-soon">Soon</span>
+          </div>
+
+          <button class="secondary-btn full-btn" data-go="channels">
+            Manage channels →
+          </button>
+        </div>
+
+      </div>
+
+      <!-- QUICK ACTIONS -->
+      <div class="panel quick-panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Quick actions</h2>
+            <p>Keep your content moving</p>
+          </div>
+        </div>
+
+        <div class="quick-actions">
+
+          <button class="quick-action" id="quickUpload">
+            <span class="quick-icon purple">＋</span>
+            <strong>Upload video</strong>
+            <span>Add content to your library</span>
+          </button>
+
+          <button class="quick-action" data-go="schedule">
+            <span class="quick-icon blue">◷</span>
+            <strong>Schedule a post</strong>
+            <span>Plan your next publication</span>
+          </button>
+
+          <button class="quick-action" data-go="channels">
+            <span class="quick-icon red">▶</span>
+            <strong>Connect YouTube</strong>
+            <span>Link your YouTube channel</span>
+          </button>
+
+        </div>
+      </div>
+
+    </section>
+
+    <!-- VIDEO LIBRARY -->
+    <section class="page" id="library">
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">CONTENT MANAGEMENT</div>
+          <h1>Video Library</h1>
+          <p class="subtitle">Manage your videos before sending them out.</p>
+        </div>
+        <button class="primary-btn" id="libraryUpload">＋ Upload video</button>
+      </div>
+
+      <div class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Your videos</h2>
+            <p>All imported and uploaded content</p>
+          </div>
+        </div>
+        <div id="videoLibrary" class="library-grid">
+          <div class="empty-state">
+            <div class="empty-icon">▣</div>
+            <h3>Your library is empty</h3>
+            <p>Upload your first video to get started.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCHEDULE -->
+    <section class="page" id="schedule">
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">AUTOMATION CENTER</div>
+          <h1>Publishing Schedule</h1>
+          <p class="subtitle">Plan when your content goes live.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-heading">
+          <div>
+            <h2>Upcoming publications</h2>
+            <p>Your scheduled content queue</p>
+          </div>
+          <button class="primary-btn" id="scheduleBtn">＋ Schedule post</button>
+        </div>
+        <div id="scheduleList" class="activity-list">
+          <div class="empty-state">
+            <div class="empty-icon">◷</div>
+            <h3>No scheduled posts</h3>
+            <p>Your upcoming posts will appear here.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHANNELS -->
+    <section class="page" id="channels">
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">SOCIAL INTEGRATIONS</div>
+          <h1>Connected Channels</h1>
+          <p class="subtitle">Connect your social media accounts to PULSE AI.</p>
+        </div>
+      </div>
+
+      <div class="channel-grid">
+
+        <div class="panel platform-card">
+          <div class="platform-icon youtube large-platform">▶</div>
+          <h2>YouTube</h2>
+          <p>Connect your YouTube channel to prepare and publish videos.</p>
+          <div class="connection-label" id="youtubeConnectionLabel">Not connected</div>
+          <button class="primary-btn full-btn" id="connectYoutube">Connect YouTube</button>
+        </div>
+
+        <div class="panel platform-card disabled-platform">
+          <div class="platform-icon instagram large-platform">◎</div>
+          <h2>Instagram</h2>
+          <p>Publish eligible content to your professional Instagram account.</p>
+          <div class="connection-label">Integration planned</div>
+          <button class="secondary-btn full-btn" disabled>Coming soon</button>
+        </div>
+
+        <div class="panel platform-card disabled-platform">
+          <div class="platform-icon tiktok large-platform">♪</div>
+          <h2>TikTok</h2>
+          <p>Send short-form content to your TikTok account.</p>
+          <div class="connection-label">Integration planned</div>
+          <button class="secondary-btn full-btn" disabled>Coming soon</button>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ANALYTICS -->
+    <section class="page" id="analytics">
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">PERFORMANCE CENTER</div>
+          <h1>Analytics</h1>
+          <p class="subtitle">Understand how your content performs.</p>
+        </div>
+      </div>
+
+      <div class="panel analytics-placeholder">
+        <div class="empty-icon">↗</div>
+        <h2>Your growth starts here</h2>
+        <p>Once your YouTube integration is connected and videos are published, we can retrieve eligible performance data.</p>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="page" id="settings">
+      <div class="page-heading">
+        <div>
+          <div class="eyebrow">WORKSPACE MANAGEMENT</div>
+          <h1>Settings</h1>
+          <p class="subtitle">Manage your PULSE AI workspace.</p>
+        </div>
+      </div>
+
+      <div class="panel settings-card">
+        <h2>Account information</h2>
+        <label>Workspace name</label>
+        <input type="text" id="workspaceName" value="My Creator Workspace">
+        <button class="primary-btn" id="saveSettings">Save settings</button>
+      </div>
+
+      <div class="panel settings-card">
+        <h2>Publishing preferences</h2>
+        <p>Automatic publishing will become available after connecting and authorizing your social accounts.</p>
+        <div class="channel-row">
+          <strong>Publishing mode</strong>
+          <span class="coming-soon">Coming soon</span>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>© 2026 PULSE AI</span>
+      <span>CREATE. CONNECT. PUBLISH.</span>
+    </footer>
+
+  </main>
+</div>
+
+<!-- UPLOAD MODAL -->
+<div class="modal-overlay" id="uploadModal">
+  <div class="modal">
+    <button class="modal-close" data-close="uploadModal">×</button>
+    <div class="eyebrow">CONTENT IMPORT</div>
+    <h2>Add a video</h2>
+    <p>Upload a video to your local preview library.</p>
+
+    <form id="uploadForm">
+      <label>Video title</label>
+      <input type="text" id="videoTitle" placeholder="Enter video title" required>
+
+      <label>Choose video</label>
+      <input type="file" id="videoFile" accept="video/*" required>
+
+      <button type="submit" class="primary-btn full-btn">Add to library</button>
+    </form>
+  </div>
+</div>
+
+<!-- SCHEDULE MODAL -->
+<div class="modal-overlay" id="scheduleModal">
+  <div class="modal">
+    <button class="modal-close" data-close="scheduleModal">×</button>
+    <div class="eyebrow">CONTENT AUTOMATION</div>
+    <h2>Schedule a post</h2>
+    <p>Choose a video and set its planned publication time.</p>
+
+    <form id="scheduleForm">
+      <label>Select video</label>
+      <select id="scheduleVideo" required>
+        <option value="">Choose a video</option>
+      </select>
+
+      <label>Publication date and time</label>
+      <input type="datetime-local" id="scheduleDate" required>
+
+      <label>Platform</label>
+      <select id="schedulePlatform">
+        <option value="YouTube">YouTube</option>
+      </select>
+
+      <button type="submit" class="primary-btn full-btn">Add to schedule</button>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<input type="file" id="hiddenVideoInput" accept="video/*" hidden>
+
+<script src="app.js"></script>
+
+</body>
+</html>
