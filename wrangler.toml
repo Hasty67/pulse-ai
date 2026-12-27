@@ -3,6 +3,10 @@ name = "pulse-ai"
 main = "src/worker.js"
 compatibility_date = "2026-12-27"
 
+[[kv_namespaces]]
+binding = "PULSE_AI_TOKENS"
+id = "a16d3dcb805b4baaa192891360b4fd3f"
+
 [assets]
 directory = "./public"
 binding = "ASSETS"
