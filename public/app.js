@@ -1,755 +1,596 @@
 
-/* =====================================
-   PULSE AI — FRONTEND APPLICATION
-   Version 0.3.1
-   YouTube Publishing Studio
-===================================== */
+/* =========================================
+   PULSE AI — FRONTEND
+   Version 0.4.0
+========================================= */
 
-const API_BASE = "/api";
+const API = "/api";
 const STORAGE_KEY = "pulse_ai_v1";
+const ADMIN_KEY_STORAGE = "pulse_admin_key";
 
-let state = loadState();
-let activeVideoUrl = null;
-let uploadInProgress = false;
+const defaultState = {
+  videos: [],
+  schedules: [],
+  published: [],
+  workspace: "My Creator Workspace"
+};
 
 function loadState() {
-  const defaults = {
-    videos: [],
-    schedules: [],
-    published: [],
-    workspace: "My Creator Workspace",
-    youtubeConnected: false
-  };
-
   try {
-    return {
-      ...defaults,
-      ...JSON.parse(localStorage.getItem(STORAGE_KEY))
-    };
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return { ...defaultState, ...(saved || {}) };
   } catch {
-    return defaults;
+    return { ...defaultState };
   }
 }
 
+let state = loadState();
+let selectedFile = null;
+let previewUrl = null;
+let uploading = false;
+let toastTimer;
+
+const $ = id => document.getElementById(id);
+
 function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({
-    videos: state.videos.map(({id,title,fileName,createdAt}) => ({
-      id, title, fileName, createdAt
-    })),
-    schedules: state.schedules,
-    published: state.published,
-    workspace: state.workspace,
-    youtubeConnected: state.youtubeConnected
-  }));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
-function escapeHTML(value) {
+function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#039;"
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
   })[char]);
 }
 
 function toast(message) {
-  const element = document.getElementById("toast");
-  if (!element) return;
-
+  const element = $("toast");
   element.textContent = message;
   element.classList.add("show");
-
-  clearTimeout(toast.timer);
-
-  toast.timer = setTimeout(() => {
-    element.classList.remove("show");
-  }, 3000);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => element.classList.remove("show"), 3200);
 }
-
-/* =====================================
-   NAVIGATION
-===================================== */
-
-function navigate(page) {
-  const target = document.getElementById(page);
-  if (!target) return;
-
-  document.querySelectorAll(".page").forEach(el => {
-    el.classList.remove("active-page");
-  });
-
-  target.classList.add("active-page");
-
-  document.querySelectorAll(".nav-link").forEach(link => {
-    link.classList.toggle("active", link.dataset.page === page);
-  });
-
-  document.getElementById("breadcrumbName").textContent =
-    page.charAt(0).toUpperCase() + page.slice(1);
-
-  document.getElementById("sidebar").classList.remove("open");
-
-  if (page === "library") renderLibrary();
-  if (page === "schedule") renderSchedules();
-  if (page === "dashboard") renderDashboard();
-
-  window.location.hash = page;
-}
-
-document.querySelectorAll(".nav-link").forEach(link => {
-  link.addEventListener("click", event => {
-    event.preventDefault();
-    navigate(link.dataset.page);
-  });
-});
-
-document.querySelectorAll("[data-go]").forEach(button => {
-  button.addEventListener("click", () => {
-    navigate(button.dataset.go);
-  });
-});
-
-document.getElementById("menuBtn").addEventListener("click", () => {
-  document.getElementById("sidebar").classList.toggle("open");
-});
-
-/* =====================================
-   MODALS
-===================================== */
 
 function openModal(id) {
-  document.getElementById(id).classList.add("show");
+  $(id).classList.remove("hidden");
 }
 
 function closeModal(id) {
-  document.getElementById(id).classList.remove("show");
+  $(id).classList.add("hidden");
 }
+
+function addActivity(message) {
+  state.activity = state.activity || [];
+  state.activity.unshift({
+    message,
+    date: new Date().toISOString()
+  });
+  state.activity = state.activity.slice(0, 12);
+  saveState();
+}
+
+function goToPage(page) {
+  document.querySelectorAll(".page").forEach(el => {
+    el.classList.toggle("active", el.id === `page-${page}`);
+  });
+
+  document.querySelectorAll(".nav-link").forEach(el => {
+    el.classList.toggle("active", el.dataset.page === page);
+  });
+
+  const titles = {
+    overview: "Overview",
+    library: "Video Library",
+    schedule: "Schedule",
+    channels: "Connected Channels",
+    analytics: "Analytics",
+    settings: "Settings"
+  };
+
+  $("pageTitle").textContent = titles[page] || "Overview";
+  $("sidebar").classList.remove("mobile-open");
+}
+
+document.querySelectorAll(".nav-link").forEach(button => {
+  button.addEventListener("click", () => goToPage(button.dataset.page));
+});
+
+document.querySelectorAll("[data-go]").forEach(button => {
+  button.addEventListener("click", () => goToPage(button.dataset.go));
+});
+
+$("mobileMenu").addEventListener("click", () => {
+  $("sidebar").classList.toggle("mobile-open");
+});
 
 document.querySelectorAll("[data-close]").forEach(button => {
-  button.addEventListener("click", () => {
-    closeModal(button.dataset.close);
+  button.addEventListener("click", () => closeModal(button.dataset.close));
+});
+
+document.querySelectorAll(".modal-backdrop").forEach(backdrop => {
+  backdrop.addEventListener("click", event => {
+    if (event.target === backdrop) closeModal(backdrop.id);
   });
 });
 
-document.querySelectorAll(".modal-overlay").forEach(overlay => {
-  overlay.addEventListener("click", event => {
-    if (event.target === overlay) {
-      overlay.classList.remove("show");
-    }
-  });
-});
-
-/* =====================================
-   YOUTUBE CONNECTION
-===================================== */
-
-function connectYouTube() {
-  // The Worker redirects directly to Google's authorization page.
-  window.location.href = `${API_BASE}/auth/youtube`;
-}
-
-document.getElementById("connectYoutube")
-  .addEventListener("click", connectYouTube);
-
-function updateYouTubeDisplay() {
-  const status = state.youtubeConnected
-    ? "Connected"
-    : "Connection status not verified";
-
-  document.getElementById("youtubeStatus").textContent = status;
-
-  document.getElementById("youtubeConnectionLabel").textContent =
-    status;
-
-  document.getElementById("uploadChannelStatus").textContent =
-    status;
-
-  document.getElementById("youtubeIndicator").style.background =
-    state.youtubeConnected ? "#32cf91" : "#606070";
-}
-
-/*
-  The current Worker does not yet have a public connection-status
-  endpoint. Do not assume the channel is connected based only on
-  a browser-local flag.
-*/
-
-/* =====================================
-   VIDEO FILE SELECTION
-===================================== */
-
-const videoFileInput = document.getElementById("videoFile");
-const videoPreview = document.getElementById("videoPreview");
-const selectedFileName = document.getElementById("selectedFileName");
-
-videoFileInput.addEventListener("change", () => {
-  const file = videoFileInput.files[0];
-
-  if (activeVideoUrl) {
-    URL.revokeObjectURL(activeVideoUrl);
-    activeVideoUrl = null;
-  }
-
-  if (!file) {
-    selectedFileName.textContent = "No video selected";
-    videoPreview.hidden = true;
-    videoPreview.removeAttribute("src");
-    return;
-  }
-
-  if (!file.type.startsWith("video/")) {
-    toast("Please select a valid video file.");
-    videoFileInput.value = "";
-    return;
-  }
-
-  activeVideoUrl = URL.createObjectURL(file);
-
-  videoPreview.src = activeVideoUrl;
-  videoPreview.hidden = false;
-
-  selectedFileName.textContent =
-    `${file.name} · ${(file.size / (1024 * 1024)).toFixed(2)} MB`;
-
-  if (!document.getElementById("videoTitle").value) {
-    document.getElementById("videoTitle").value =
-      file.name.replace(/\.[^/.]+$/, "");
-  }
-});
-
-/* =====================================
-   UPLOAD MODAL BUTTONS
-===================================== */
-
-document.getElementById("uploadBtn").onclick =
-document.getElementById("quickUpload").onclick =
-document.getElementById("libraryUpload").onclick = () => {
-  resetUploadInterface();
+function openUpload() {
+  resetUploadForm();
   openModal("uploadModal");
-};
-
-function resetUploadInterface() {
-  document.getElementById("uploadResult").textContent = "";
-
-  document.getElementById("uploadProgressContainer").hidden = true;
-
-  document.getElementById("uploadProgress").value = 0;
-
-  document.getElementById("uploadProgressPercent").textContent = "0%";
-
-  document.getElementById("uploadProgressLabel").textContent =
-    "Preparing upload...";
-
-  document.getElementById("publishVideoBtn").disabled = false;
 }
 
-/* =====================================
-   ADMIN KEY
-===================================== */
+["topUpload", "quickUpload", "libraryUpload"].forEach(id => {
+  $(id).addEventListener("click", openUpload);
+});
+
+$("videoFile").addEventListener("change", event => {
+  selectedFile = event.target.files?.[0] || null;
+
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+
+  if (!selectedFile) {
+    $("selectedFileName").textContent = "No video selected";
+    $("videoPreview").classList.add("hidden");
+    return;
+  }
+
+  $("selectedFileName").textContent =
+    `${selectedFile.name} · ${formatBytes(selectedFile.size)}`;
+
+  if (selectedFile.type.startsWith("video/")) {
+    previewUrl = URL.createObjectURL(selectedFile);
+    $("videoPreview").src = previewUrl;
+    $("videoPreview").classList.remove("hidden");
+
+    if (!$("videoTitle").value) {
+      $("videoTitle").value = selectedFile.name.replace(/\.[^.]+$/, "");
+    }
+  }
+});
+
+function resetUploadForm() {
+  $("uploadForm").reset();
+  selectedFile = null;
+
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+
+  $("videoPreview").removeAttribute("src");
+  $("videoPreview").classList.add("hidden");
+  $("selectedFileName").textContent = "No video selected";
+  $("uploadProgress").classList.add("hidden");
+  $("uploadResult").classList.add("hidden");
+  $("publishButton").disabled = false;
+  $("publishButton").textContent = "Publish to YouTube";
+  uploading = false;
+}
+
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  const index = Math.min(
+    Math.floor(Math.log(bytes) / Math.log(1024)),
+    units.length - 1
+  );
+  return `${(bytes / (1024 ** index)).toFixed(index ? 1 : 0)} ${units[index]}`;
+}
 
 function getAdminKey() {
-  let key = sessionStorage.getItem("pulse_admin_key");
+  let key = sessionStorage.getItem(ADMIN_KEY_STORAGE);
 
   if (!key) {
-    key = prompt(
-      "Enter your PULSE AI admin key to authorize this upload:"
-    );
+    key = prompt("Enter your PULSE AI publishing key:");
 
-    if (!key || !key.trim()) {
-      throw new Error("Upload cancelled. Admin key required.");
-    }
+    if (!key) return null;
 
+    sessionStorage.setItem(ADMIN_KEY_STORAGE, key.trim());
     key = key.trim();
-
-    // Kept only for this browser tab session.
-    sessionStorage.setItem("pulse_admin_key", key);
   }
 
   return key;
 }
 
-/* =====================================
-   CREATE YOUTUBE UPLOAD SESSION
-===================================== */
+async function apiRequest(path, options = {}) {
+  const response = await fetch(`${API}${path}`, {
+    cache: "no-store",
+    ...options,
+    headers: {
+      ...(options.headers || {})
+    }
+  });
 
-async function createYouTubeUploadSession(file, metadata) {
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.error || `Request failed (${response.status})`);
+  }
+
+  return data;
+}
+
+async function checkYouTubeConnection() {
+  try {
+    const data = await apiRequest("/youtube/status");
+
+    const connected = Boolean(data.connected);
+
+    $("connectedChannels").textContent = connected ? "1" : "0";
+    $("channelStatNote").textContent = connected
+      ? "YouTube connected"
+      : "No channels connected";
+
+    $("youtubeSummary").textContent = connected
+      ? data.channelTitle
+      : "Not connected";
+
+    $("youtubeChannelName").textContent = connected
+      ? data.channelTitle
+      : "No YouTube channel connected";
+
+    $("youtubeChannelStatus").textContent = connected
+      ? "Connected and ready for upload"
+      : "Not connected";
+
+    $("youtubeIndicator").classList.toggle("connected", connected);
+
+    $("connectYouTube").textContent = connected
+      ? "Reconnect YouTube"
+      : "Connect YouTube";
+
+    $("disconnectYouTube").classList.toggle("hidden", !connected);
+
+    return connected;
+  } catch (error) {
+    $("channelStatNote").textContent = "Status unavailable";
+    $("youtubeSummary").textContent = "Could not verify connection";
+    $("youtubeChannelName").textContent = "Connection check failed";
+    $("youtubeChannelStatus").textContent = error.message;
+    return false;
+  }
+}
+
+$("connectYouTube").addEventListener("click", () => {
+  window.location.href = `${API}/auth/youtube`;
+});
+
+$("disconnectYouTube").addEventListener("click", async () => {
+  const key = getAdminKey();
+  if (!key) return;
+
+  if (!confirm("Disconnect the YouTube channel from PULSE AI?")) return;
+
+  try {
+    await apiRequest("/youtube/disconnect", {
+      method: "POST",
+      headers: { "X-Pulse-Admin-Key": key }
+    });
+
+    sessionStorage.removeItem(ADMIN_KEY_STORAGE);
+    await checkYouTubeConnection();
+    toast("YouTube disconnected.");
+  } catch (error) {
+    toast(error.message);
+  }
+});
+
+function setProgress(percent, label) {
+  $("uploadProgress").classList.remove("hidden");
+  $("progressBar").style.width = `${percent}%`;
+  $("progressPercent").textContent = `${Math.round(percent)}%`;
+  $("progressLabel").textContent = label;
+}
+
+function showUploadResult(message, isError = false) {
+  const result = $("uploadResult");
+  result.classList.remove("hidden", "error");
+  if (isError) result.classList.add("error");
+  result.textContent = message;
+}
+
+function transferVideo(uploadUrl, file) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+
+    xhr.open("PUT", uploadUrl);
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+
+    xhr.upload.onprogress = event => {
+      if (event.lengthComputable) {
+        const percent = (event.loaded / event.total) * 100;
+        setProgress(percent, "Uploading video to YouTube…");
+      }
+    };
+
+    xhr.onload = () => {
+      let data = {};
+
+      try {
+        data = JSON.parse(xhr.responseText || "{}");
+      } catch {}
+
+      if (xhr.status >= 200 && xhr.status < 300 && data.id) {
+        resolve(data);
+      } else {
+        reject(new Error(
+          data.error?.message ||
+          `YouTube upload failed (${xhr.status}).`
+        ));
+      }
+    };
+
+    xhr.onerror = () => reject(new Error(
+      "The browser could not reach YouTube's upload service. Check the connection or browser CORS restrictions."
+    ));
+
+    xhr.onabort = () => reject(new Error("Upload cancelled."));
+
+    xhr.send(file);
+  });
+}
+
+$("uploadForm").addEventListener("submit", async event => {
+  event.preventDefault();
+
+  if (uploading) return;
+
+  if (!selectedFile) {
+    toast("Choose a video first.");
+    return;
+  }
+
+  if (!selectedFile.type.startsWith("video/")) {
+    toast("Select a valid video file.");
+    return;
+  }
+
+  const title = $("videoTitle").value.trim();
+
+  if (!title || title.length > 100) {
+    toast("Enter a title of 100 characters or fewer.");
+    return;
+  }
+
+  const connected = await checkYouTubeConnection();
+
+  if (!connected) {
+    toast("Connect your YouTube channel first.");
+    return;
+  }
+
   const adminKey = getAdminKey();
+  if (!adminKey) return;
 
-  const response = await fetch(
-    `${API_BASE}/youtube/upload-session`,
-    {
+  uploading = true;
+  $("publishButton").disabled = true;
+  $("publishButton").textContent = "Publishing…";
+  $("uploadResult").classList.add("hidden");
+  setProgress(0, "Preparing YouTube upload…");
+
+  try {
+    const session = await apiRequest("/youtube/upload-session", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "X-Pulse-Admin-Key": adminKey
       },
       body: JSON.stringify({
-        title: metadata.title,
-        description: metadata.description,
-        mimeType: file.type,
-        fileSize: file.size,
-        privacyStatus: metadata.privacyStatus
+        title,
+        description: $("videoDescription").value,
+        mimeType: selectedFile.type,
+        fileSize: selectedFile.size,
+        privacyStatus: $("videoPrivacy").value
       })
-    }
-  );
-
-  const result = await response.json();
-
-  if (!response.ok || !result.success) {
-    if (response.status === 401) {
-      sessionStorage.removeItem("pulse_admin_key");
-    }
-
-    throw new Error(
-      result.message || "Could not create YouTube upload session."
-    );
-  }
-
-  return result;
-}
-
-/* =====================================
-   TRANSFER VIDEO TO YOUTUBE
-===================================== */
-
-function transferVideoToYouTube(uploadUrl, file) {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-
-    xhr.open("PUT", uploadUrl, true);
-
-    xhr.setRequestHeader(
-      "Content-Type",
-      file.type || "application/octet-stream"
-    );
-
-    xhr.upload.addEventListener("progress", event => {
-      if (!event.lengthComputable) return;
-
-      const percentage = Math.round(
-        (event.loaded / event.total) * 100
-      );
-
-      document.getElementById("uploadProgress").value = percentage;
-
-      document.getElementById("uploadProgressPercent").textContent =
-        `${percentage}%`;
-
-      document.getElementById("uploadProgressLabel").textContent =
-        "Uploading video...";
     });
 
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          const result = JSON.parse(xhr.responseText);
+    setProgress(0, "Uploading video to YouTube…");
 
-          if (!result.id) {
-            reject(
-              new Error("YouTube responded without a video ID.")
-            );
-            return;
-          }
+    const uploaded = await transferVideo(session.uploadUrl, selectedFile);
+    const videoUrl = `https://www.youtube.com/watch?v=${uploaded.id}`;
 
-          resolve(result);
-        } catch {
-          reject(
-            new Error("YouTube returned an unreadable response.")
-          );
-        }
-      } else {
-        reject(
-          new Error(
-            `YouTube upload failed with HTTP ${xhr.status}.`
-          )
-        );
-      }
+    const record = {
+      id: crypto.randomUUID(),
+      title,
+      description: $("videoDescription").value,
+      filename: selectedFile.name,
+      size: selectedFile.size,
+      platform: "YouTube",
+      youtubeId: uploaded.id,
+      url: videoUrl,
+      publishedAt: new Date().toISOString()
     };
 
-    xhr.onerror = () => {
-      reject(
-        new Error(
-          "Network or browser security error during YouTube upload."
-        )
-      );
-    };
+    state.videos.unshift(record);
+    state.published.unshift(record);
+    saveState();
+    addActivity(`Published "${title}" to YouTube`);
 
-    xhr.onabort = () => {
-      reject(new Error("Video upload was cancelled."));
-    };
+    setProgress(100, "Upload complete!");
+    showUploadResult(`Published successfully! YouTube video ID: ${uploaded.id}`);
+    toast("Your video was uploaded to YouTube.");
 
-    xhr.send(file);
-  });
-}
+    renderAll();
 
-/* =====================================
-   PUBLISH VIDEO
-===================================== */
-
-document.getElementById("uploadForm")
-  .addEventListener("submit", async event => {
-
-    event.preventDefault();
-
-    if (uploadInProgress) return;
-
-    const file = videoFileInput.files[0];
-
-    const title =
-      document.getElementById("videoTitle").value.trim();
-
-    const description =
-      document.getElementById("videoDescription").value.trim();
-
-    const privacyStatus =
-      document.getElementById("videoPrivacy").value;
-
-    if (!file || !title) {
-      toast("Select a video and enter a title.");
-      return;
-    }
-
-    if (!file.type.startsWith("video/")) {
-      toast("Please select a valid video.");
-      return;
-    }
-
-    if (file.size <= 0) {
-      toast("The selected video is empty.");
-      return;
-    }
-
-    uploadInProgress = true;
-
-    const button = document.getElementById("publishVideoBtn");
-    const resultBox = document.getElementById("uploadResult");
-
-    button.disabled = true;
-    button.textContent = "Preparing upload...";
-
-    document.getElementById("uploadProgressContainer").hidden = false;
-
-    resultBox.textContent = "";
-
-    try {
-      // STEP 1: Request a resumable YouTube upload session.
-      const session = await createYouTubeUploadSession(file, {
-        title,
-        description,
-        privacyStatus
-      });
-
-      document.getElementById("uploadProgressLabel").textContent =
-        "Uploading to YouTube...";
-
-      button.textContent = "Uploading...";
-
-      // STEP 2: Transfer video directly to YouTube.
-      const uploaded = await transferVideoToYouTube(
-        session.uploadUrl,
-        file
-      );
-
-      const videoUrl =
-        `https://www.youtube.com/watch?v=${encodeURIComponent(uploaded.id)}`;
-
-      // STEP 3: Save local publishing record.
-      state.published.push({
-        id: uploaded.id,
-        title,
-        videoUrl,
-        privacyStatus,
-        publishedAt: new Date().toISOString()
-      });
-
-      // Save a metadata-only library record.
-      state.videos.push({
-        id: crypto.randomUUID(),
-        title,
-        fileName: file.name,
-        createdAt: new Date().toISOString()
-      });
-
-      saveState();
-      renderDashboard();
-      renderLibrary();
-
-      document.getElementById("uploadProgress").value = 100;
-
-      document.getElementById("uploadProgressPercent").textContent =
-        "100%";
-
-      document.getElementById("uploadProgressLabel").textContent =
-        "Upload completed!";
-
-      resultBox.innerHTML = `
-        <div style="color:#32cf91;font-weight:700;">
-          ✓ Video uploaded successfully!
-        </div>
-        <p>Your video has been sent to YouTube.</p>
-        <a href="${videoUrl}" target="_blank" rel="noopener noreferrer">
-          Open your YouTube video ↗
-        </a>
-      `;
-
-      button.textContent = "Published successfully";
-
-      toast("Your video was uploaded to YouTube!");
-
-    } catch (error) {
-      console.error("PULSE upload error:", error);
-
-      resultBox.textContent =
-        error.message || "Something went wrong during upload.";
-
-      button.textContent = "Try again";
-
-      toast("Upload failed. Check the error message.");
-    } finally {
-      uploadInProgress = false;
-      button.disabled = false;
-
-      if (button.textContent === "Published successfully") {
-        button.disabled = true;
-      }
-    }
-  });
-
-/* =====================================
-   VIDEO LIBRARY
-===================================== */
-
-function renderLibrary() {
-  const container = document.getElementById("videoLibrary");
-
-  if (!state.videos.length) {
-    container.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-icon">▣</div>
-        <h3>Your library is empty</h3>
-        <p>Upload your first video to get started.</p>
-      </div>`;
-    return;
+    const link = document.createElement("a");
+    link.href = videoUrl;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Open video on YouTube";
+    link.className = "result-link";
+    $("uploadResult").appendChild(document.createElement("br"));
+    $("uploadResult").appendChild(link);
+  } catch (error) {
+    showUploadResult(error.message, true);
+    toast(error.message);
+  } finally {
+    uploading = false;
+    $("publishButton").disabled = false;
+    $("publishButton").textContent = "Publish to YouTube";
   }
+});
 
-  container.innerHTML = state.videos.map(video => `
-    <div class="video-card">
-      <div class="empty-icon">▶</div>
-      <div class="video-card-info">
-        <strong>${escapeHTML(video.title)}</strong>
-        <p>${escapeHTML(video.fileName || "Published video")}</p>
-        <button data-delete-video="${escapeHTML(video.id)}">
-          Delete video
-        </button>
-      </div>
-    </div>
-  `).join("");
-
-  container.querySelectorAll("[data-delete-video]").forEach(button => {
-    button.addEventListener("click", () => {
-      const id = button.dataset.deleteVideo;
-
-      state.videos = state.videos.filter(v => v.id !== id);
-
-      saveState();
-      renderLibrary();
-      renderDashboard();
-
-      toast("Video removed from your library.");
-    });
-  });
-}
-
-/* =====================================
-   SCHEDULING
-===================================== */
-
-document.getElementById("scheduleBtn").addEventListener("click", () => {
-  updateScheduleOptions();
+$("newSchedule").addEventListener("click", () => {
+  $("scheduleForm").reset();
   openModal("scheduleModal");
 });
 
-function updateScheduleOptions() {
-  const select = document.getElementById("scheduleVideo");
+$("scheduleForm").addEventListener("submit", event => {
+  event.preventDefault();
 
-  select.innerHTML =
-    `<option value="">Choose a video</option>` +
-    state.videos.map(video => `
-      <option value="${escapeHTML(video.id)}">
-        ${escapeHTML(video.title)}
-      </option>
-    `).join("");
-}
+  const title = $("scheduleTitle").value.trim();
+  const date = $("scheduleDate").value;
+  const platform = $("schedulePlatform").value;
 
-document.getElementById("scheduleForm")
-  .addEventListener("submit", event => {
-
-    event.preventDefault();
-
-    const videoId =
-      document.getElementById("scheduleVideo").value;
-
-    const date =
-      document.getElementById("scheduleDate").value;
-
-    const platform =
-      document.getElementById("schedulePlatform").value;
-
-    const video = state.videos.find(v => v.id === videoId);
-
-    if (!video || !date) return;
-
-    if (new Date(date).getTime() <= Date.now()) {
-      toast("Choose a future date and time.");
-      return;
-    }
-
-    state.schedules.push({
-      id: crypto.randomUUID(),
-      videoId,
-      title: video.title,
-      date,
-      platform,
-      status: "Planned"
-    });
-
-    saveState();
-    renderSchedules();
-    renderDashboard();
-
-    event.target.reset();
-    closeModal("scheduleModal");
-
-    toast("Added to your local schedule!");
-  });
-
-function renderSchedules() {
-  const container = document.getElementById("scheduleList");
-
-  if (!state.schedules.length) {
-    container.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-icon">◷</div>
-        <h3>No scheduled posts</h3>
-        <p>Your planned publications will appear here.</p>
-      </div>`;
+  if (!title || !date || new Date(date).getTime() <= Date.now()) {
+    toast("Choose a future date and time.");
     return;
   }
 
-  container.innerHTML = [...state.schedules]
-    .sort((a, b) => new Date(a.date) - new Date(b.date))
-    .map(item => `
-      <div class="activity-item">
-        <div class="activity-symbol">◷</div>
-        <div class="activity-copy">
-          <strong>${escapeHTML(item.title)}</strong>
-          <span>
-            ${escapeHTML(item.platform)} ·
-            ${new Date(item.date).toLocaleString()}
-          </span>
-        </div>
-        <span class="coming-soon">${escapeHTML(item.status)}</span>
-      </div>
-    `).join("");
-}
-
-/* =====================================
-   DASHBOARD
-===================================== */
-
-function renderDashboard() {
-  document.getElementById("totalVideos").textContent =
-    state.videos.length;
-
-  document.getElementById("scheduledPosts").textContent =
-    state.schedules.length;
-
-  document.getElementById("publishedPosts").textContent =
-    state.published.length;
-
-  document.getElementById("connectedChannels").textContent =
-    state.youtubeConnected ? 1 : 0;
-
-  updateYouTubeDisplay();
-
-  const activities = [
-    ...state.schedules.map(s => ({
-      title: s.title,
-      description: `Scheduled for ${new Date(s.date).toLocaleString()}`,
-      symbol: "◷"
-    })),
-
-    ...state.published.map(p => ({
-      title: p.title,
-      description: "Published to YouTube",
-      symbol: "✓"
-    })),
-
-    ...state.videos.map(v => ({
-      title: v.title,
-      description: "Added to video library",
-      symbol: "▣"
-    }))
-  ].slice(-6).reverse();
-
-  const container = document.getElementById("activityList");
-
-  container.innerHTML = activities.length
-    ? activities.map(a => `
-      <div class="activity-item">
-        <div class="activity-symbol">${a.symbol}</div>
-        <div class="activity-copy">
-          <strong>${escapeHTML(a.title)}</strong>
-          <span>${escapeHTML(a.description)}</span>
-        </div>
-      </div>
-    `).join("")
-    : `
-      <div class="empty-state">
-        <div class="empty-icon">◷</div>
-        <h3>No activity yet</h3>
-        <p>Your content activity will appear here.</p>
-      </div>`;
-}
-
-/* =====================================
-   SETTINGS
-===================================== */
-
-document.getElementById("saveSettings")
-  .addEventListener("click", () => {
-
-    state.workspace =
-      document.getElementById("workspaceName").value.trim() ||
-      "My Creator Workspace";
-
-    saveState();
-    toast("Workspace settings saved.");
+  state.schedules.push({
+    id: crypto.randomUUID(),
+    title,
+    date,
+    platform,
+    createdAt: new Date().toISOString()
   });
 
-document.getElementById("upgradeBtn")
-  .addEventListener("click", () => {
-    toast("Subscription plans are coming soon!");
+  state.schedules.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  saveState();
+  addActivity(`Planned "${title}" for ${new Date(date).toLocaleString()}`);
+  closeModal("scheduleModal");
+  renderAll();
+  toast("Publishing plan saved in this browser.");
+});
+
+function deleteVideo(id) {
+  if (!confirm("Remove this video record from your library?")) return;
+
+  state.videos = state.videos.filter(video => video.id !== id);
+  saveState();
+  renderAll();
+  toast("Video record removed.");
+}
+
+function deleteSchedule(id) {
+  state.schedules = state.schedules.filter(item => item.id !== id);
+  saveState();
+  renderAll();
+  toast("Plan removed.");
+}
+
+function renderLibrary() {
+  const grid = $("libraryGrid");
+
+  if (!state.videos.length) {
+    grid.innerHTML = `<div class="empty-state"><span>▤</span><h3>Your library is empty</h3><p>Videos you publish through this browser will appear here.</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = state.videos.map(video => `
+    <article class="video-card">
+      <div class="video-card-art">▶</div>
+      <div class="video-card-body">
+        <strong>${escapeHTML(video.title)}</strong>
+        <small>${escapeHTML(video.platform || "Video")} · ${formatBytes(video.size || 0)}</small>
+        <small>${new Date(video.publishedAt || Date.now()).toLocaleDateString()}</small>
+        <div class="video-card-actions">
+          ${video.url ? `<a href="${escapeHTML(video.url)}" target="_blank" rel="noopener noreferrer">Open video</a>` : ""}
+          <button class="text-danger" data-delete-video="${escapeHTML(video.id)}">Remove</button>
+        </div>
+      </div>
+    </article>
+  `).join("");
+
+  grid.querySelectorAll("[data-delete-video]").forEach(button => {
+    button.addEventListener("click", () => deleteVideo(button.dataset.deleteVideo));
   });
+}
 
-/* =====================================
-   INITIALIZATION
-===================================== */
+function renderSchedules() {
+  const container = $("scheduleList");
 
-function initialize() {
-  document.getElementById("workspaceName").value =
-    state.workspace;
+  if (!state.schedules.length) {
+    container.innerHTML = `<div class="empty-state"><span>◷</span><h3>No planned posts</h3><p>Create a publishing plan to organize your upcoming content.</p></div>`;
+    return;
+  }
 
-  renderDashboard();
+  container.innerHTML = state.schedules.map(item => `
+    <article class="schedule-item">
+      <div class="schedule-date">
+        <strong>${new Date(item.date).toLocaleDateString(undefined, { day: "2-digit" })}</strong>
+        <span>${new Date(item.date).toLocaleDateString(undefined, { month: "short" })}</span>
+      </div>
+      <div class="schedule-details">
+        <strong>${escapeHTML(item.title)}</strong>
+        <span>${new Date(item.date).toLocaleString()} · ${escapeHTML(item.platform)}</span>
+        <small>Saved plan — not automatically published</small>
+      </div>
+      <button class="text-danger" data-delete-schedule="${escapeHTML(item.id)}">Remove</button>
+    </article>
+  `).join("");
+
+  container.querySelectorAll("[data-delete-schedule]").forEach(button => {
+    button.addEventListener("click", () => deleteSchedule(button.dataset.deleteSchedule));
+  });
+}
+
+function renderActivity() {
+  const container = $("activityList");
+  const items = state.activity || [];
+
+  if (!items.length) {
+    container.innerHTML = `<div class="empty-note">Your recent activity will appear here.</div>`;
+    return;
+  }
+
+  container.innerHTML = items.slice(0, 7).map(item => `
+    <div class="activity-item">
+      <span class="activity-dot"></span>
+      <div><strong>${escapeHTML(item.message)}</strong><small>${new Date(item.date).toLocaleString()}</small></div>
+    </div>
+  `).join("");
+}
+
+function renderStats() {
+  $("totalVideos").textContent = state.videos.length;
+  $("scheduledPosts").textContent = state.schedules.length;
+  $("publishedPosts").textContent = state.published.length;
+
+  $("analyticsVideos").textContent = state.videos.length;
+  $("analyticsPublished").textContent = state.published.length;
+  $("analyticsScheduled").textContent = state.schedules.length;
+}
+
+function renderAll() {
+  renderStats();
   renderLibrary();
   renderSchedules();
-
-  const hash = window.location.hash.replace("#", "");
-
-  if (document.getElementById(hash)) {
-    navigate(hash);
-  }
+  renderActivity();
+  $("workspaceInput").value = state.workspace;
+  document.querySelector(".workspace-name").textContent = state.workspace;
 }
 
-initialize();
+$("saveSettings").addEventListener("click", () => {
+  state.workspace = $("workspaceInput").value.trim() || defaultState.workspace;
+  saveState();
+  renderAll();
+  toast("Workspace settings saved.");
+});
+
+$("clearAdminKey").addEventListener("click", () => {
+  sessionStorage.removeItem(ADMIN_KEY_STORAGE);
+  toast("Saved publishing key cleared from this browser session.");
+});
+
+$("todayLabel").textContent = new Date().toLocaleDateString(undefined, {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+  year: "numeric"
+});
+
+renderAll();
+checkYouTubeConnection();
