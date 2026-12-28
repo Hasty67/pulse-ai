@@ -1,8 +1,8 @@
 
 /* =====================================
-   PULSE AI — YOUTUBE OAUTH WORKER
-   Version 0.2.2
-   Improved API error reporting
+   PULSE AI — YOUTUBE WORKER
+   Version 0.3.0
+   OAuth + Resumable Upload Sessions
 ===================================== */
 
 const REDIRECT_URI =
@@ -15,6 +15,12 @@ const GOOGLE_AUTH_URL =
 
 const GOOGLE_TOKEN_URL =
   "https://oauth2.googleapis.com/token";
+
+const YOUTUBE_API =
+  "https://www.googleapis.com/youtube/v3";
+
+const YOUTUBE_UPLOAD_API =
+  "https://www.googleapis.com/upload/youtube/v3/videos";
 
 function json(data, status = 200) {
   return Response.json(data, { status });
@@ -75,6 +81,10 @@ function page(title, message) {
     }
   );
 }
+
+/* =====================================
+   YOUTUBE OAUTH
+===================================== */
 
 async function startYouTubeAuth(env) {
   if (
@@ -138,7 +148,6 @@ async function handleYouTubeCallback(request, env) {
   }
 
   const stateKey = `oauth_state:${state}`;
-
   const savedState = await env.PULSE_AI_TOKENS.get(stateKey);
 
   if (!savedState) {
@@ -150,7 +159,6 @@ async function handleYouTubeCallback(request, env) {
 
   await env.PULSE_AI_TOKENS.delete(stateKey);
 
-  // EXCHANGE GOOGLE AUTHORIZATION CODE
   const tokenResponse = await fetch(GOOGLE_TOKEN_URL, {
     method: "POST",
     headers: {
@@ -174,7 +182,6 @@ async function handleYouTubeCallback(request, env) {
     );
   }
 
-  // PRESERVE EXISTING REFRESH TOKEN
   const previous = await env.PULSE_AI_TOKENS.get(
     TOKEN_KEY,
     "json"
@@ -184,9 +191,8 @@ async function handleYouTubeCallback(request, env) {
     tokens.refresh_token = previous.refresh_token;
   }
 
-  // RETRIEVE YOUTUBE CHANNEL
   const channelResponse = await fetch(
-    "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
+    `${YOUTUBE_API}/channels?part=snippet&mine=true`,
     {
       headers: {
         Authorization: `Bearer ${tokens.access_token}`
@@ -196,7 +202,6 @@ async function handleYouTubeCallback(request, env) {
 
   const channelData = await channelResponse.json();
 
-  // IMPROVED CHANNEL ERROR REPORTING
   if (!channelResponse.ok) {
     const apiError = channelData.error || {};
     const reason = apiError.errors?.[0]?.reason || "Unknown";
@@ -212,11 +217,10 @@ async function handleYouTubeCallback(request, env) {
   if (!channel) {
     return page(
       "No YouTube channel found",
-      "Google authorization succeeded, but no YouTube channel was returned for this account. Check that you have created a YouTube channel and try again."
+      "Google authorization succeeded, but no YouTube channel was returned."
     );
   }
 
-  // SAVE CONNECTION
   const connection = {
     connected: true,
     channelId: channel.id,
@@ -238,31 +242,223 @@ async function handleYouTubeCallback(request, env) {
   );
 }
 
+/* =====================================
+   ACCESS TOKEN REFRESH
+===================================== */
+
+async function getYouTubeConnection(env) {
+  const connection = await env.PULSE_AI_TOKENS.get(
+    TOKEN_KEY,
+    "json"
+  );
+
+  if (!connection?.connected || !connection.refresh_token) {
+    throw new Error("YouTube is not connected. Reconnect your channel.");
+  }
+
+  // Refresh shortly before expiry.
+  if (
+    connection.expires_at &&
+    connection.expires_at > Date.now() + 300000
+  ) {
+    return connection;
+  }
+
+  const response = await fetch(GOOGLE_TOKEN_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded"
+    },
+    body: new URLSearchParams({
+      client_id: env.YOUTUBE_CLIENT_ID,
+      client_secret: env.YOUTUBE_CLIENT_SECRET,
+      refresh_token: connection.refresh_token,
+      grant_type: "refresh_token"
+    })
+  });
+
+  const refreshed = await response.json();
+
+  if (!response.ok || !refreshed.access_token) {
+    throw new Error(
+      refreshed.error_description ||
+      refreshed.error ||
+      "Unable to refresh YouTube access."
+    );
+  }
+
+  connection.access_token = refreshed.access_token;
+  connection.expires_at =
+    Date.now() + (refreshed.expires_in * 1000);
+
+  await env.PULSE_AI_TOKENS.put(
+    TOKEN_KEY,
+    JSON.stringify(connection)
+  );
+
+  return connection;
+}
+
+/* =====================================
+   CREATE RESUMABLE UPLOAD SESSION
+===================================== */
+
+async function createUploadSession(request, env) {
+  if (!env.PULSE_ADMIN_KEY) {
+    return json({
+      success: false,
+      message: "Upload security key is not configured."
+    }, 500);
+  }
+
+  const suppliedKey = request.headers.get("X-Pulse-Admin-Key");
+
+  if (
+    !suppliedKey ||
+    suppliedKey !== env.PULSE_ADMIN_KEY
+  ) {
+    return json({
+      success: false,
+      message: "Unauthorized upload request."
+    }, 401);
+  }
+
+  let input;
+
+  try {
+    input = await request.json();
+  } catch {
+    return json({
+      success: false,
+      message: "Invalid JSON request."
+    }, 400);
+  }
+
+  const title = String(input.title || "").trim();
+  const description = String(input.description || "");
+  const mimeType = String(input.mimeType || "");
+  const fileSize = Number(input.fileSize);
+  const privacyStatus = input.privacyStatus || "private";
+
+  if (!title || title.length > 100) {
+    return json({
+      success: false,
+      message: "Enter a video title between 1 and 100 characters."
+    }, 400);
+  }
+
+  if (
+    !mimeType.startsWith("video/") ||
+    !Number.isSafeInteger(fileSize) ||
+    fileSize <= 0
+  ) {
+    return json({
+      success: false,
+      message: "A valid video file and size are required."
+    }, 400);
+  }
+
+  if (!["private", "unlisted", "public"].includes(privacyStatus)) {
+    return json({
+      success: false,
+      message: "Invalid privacy setting."
+    }, 400);
+  }
+
+  let connection;
+
+  try {
+    connection = await getYouTubeConnection(env);
+  } catch (error) {
+    return json({
+      success: false,
+      message: error.message
+    }, 401);
+  }
+
+  const metadata = {
+    snippet: {
+      title,
+      description: description.slice(0, 5000)
+    },
+    status: {
+      privacyStatus,
+      selfDeclaredMadeForKids: false
+    }
+  };
+
+  const youtubeResponse = await fetch(
+    `${YOUTUBE_UPLOAD_API}?uploadType=resumable&part=snippet,status`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${connection.access_token}`,
+        "Content-Type": "application/json; charset=UTF-8",
+        "X-Upload-Content-Type": mimeType,
+        "X-Upload-Content-Length": String(fileSize)
+      },
+      body: JSON.stringify(metadata)
+    }
+  );
+
+  if (!youtubeResponse.ok) {
+    const errorText = await youtubeResponse.text();
+
+    return json({
+      success: false,
+      message: "YouTube could not create the upload session.",
+      youtube_status: youtubeResponse.status,
+      details: errorText.slice(0, 1500)
+    }, 502);
+  }
+
+  const uploadUrl = youtubeResponse.headers.get("Location");
+
+  if (!uploadUrl) {
+    return json({
+      success: false,
+      message: "YouTube did not return an upload session URL."
+    }, 502);
+  }
+
+  return json({
+    success: true,
+    message: "YouTube upload session created.",
+    uploadUrl,
+    channelTitle: connection.channelTitle
+  });
+}
+
+/* =====================================
+   MAIN ROUTER
+===================================== */
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // HEALTH CHECK
+    // HEALTH
     if (url.pathname === "/api/health") {
       return json({
         success: true,
         application: "PULSE AI",
-        version: "0.2.2",
+        version: "0.3.0",
         status: "online"
       });
     }
 
-    // SAFE CONFIGURATION DIAGNOSTIC
+    // DIAGNOSTIC
     if (url.pathname === "/api/diagnostic") {
       return json({
         client_id_found: Boolean(env.YOUTUBE_CLIENT_ID),
         client_secret_found: Boolean(env.YOUTUBE_CLIENT_SECRET),
         kv_binding_found: Boolean(env.PULSE_AI_TOKENS),
+        admin_key_found: Boolean(env.PULSE_ADMIN_KEY),
         status: "diagnostic_complete"
       });
     }
 
-    // START YOUTUBE OAUTH
+    // START OAUTH
     if (
       url.pathname === "/api/auth/youtube" &&
       request.method === "GET"
@@ -270,7 +466,7 @@ export default {
       return startYouTubeAuth(env);
     }
 
-    // GOOGLE OAUTH CALLBACK
+    // OAUTH CALLBACK
     if (
       url.pathname === "/api/auth/youtube/callback" &&
       request.method === "GET"
@@ -278,7 +474,15 @@ export default {
       return handleYouTubeCallback(request, env);
     }
 
-    // UNKNOWN API ROUTES
+    // CREATE YOUTUBE UPLOAD SESSION
+    if (
+      url.pathname === "/api/youtube/upload-session" &&
+      request.method === "POST"
+    ) {
+      return createUploadSession(request, env);
+    }
+
+    // UNKNOWN API ROUTE
     if (url.pathname.startsWith("/api/")) {
       return json({
         success: false,
@@ -286,7 +490,7 @@ export default {
       }, 404);
     }
 
-    // SERVE FRONTEND
+    // FRONTEND
     if (env.ASSETS) {
       return env.ASSETS.fetch(request);
     }
