@@ -1,7 +1,8 @@
 
 /* =====================================
    PULSE AI — YOUTUBE OAUTH WORKER
-   Version 0.2.1 — Diagnostic enabled
+   Version 0.2.2
+   Improved API error reporting
 ===================================== */
 
 const REDIRECT_URI =
@@ -19,13 +20,23 @@ function json(data, status = 200) {
   return Response.json(data, { status });
 }
 
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
 function page(title, message) {
   return new Response(
     `<!DOCTYPE html>
     <html>
     <head>
       <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>${title} — PULSE AI</title>
+      <title>${escapeHTML(title)} — PULSE AI</title>
       <style>
         body {
           background:#09090d;
@@ -46,12 +57,13 @@ function page(title, message) {
         }
         h1 { color:#a78bfa; }
         a { color:#a78bfa; }
+        p { line-height:1.6; overflow-wrap:anywhere; }
       </style>
     </head>
     <body>
       <main>
-        <h1>${title}</h1>
-        <p>${message}</p>
+        <h1>${escapeHTML(title)}</h1>
+        <p>${escapeHTML(message)}</p>
         <a href="/">Return to PULSE AI</a>
       </main>
     </body>
@@ -65,9 +77,11 @@ function page(title, message) {
 }
 
 async function startYouTubeAuth(env) {
-  if (!env.YOUTUBE_CLIENT_ID ||
-      !env.YOUTUBE_CLIENT_SECRET ||
-      !env.PULSE_AI_TOKENS) {
+  if (
+    !env.YOUTUBE_CLIENT_ID ||
+    !env.YOUTUBE_CLIENT_SECRET ||
+    !env.PULSE_AI_TOKENS
+  ) {
     return json({
       success: false,
       message: "YouTube OAuth configuration is incomplete."
@@ -124,6 +138,7 @@ async function handleYouTubeCallback(request, env) {
   }
 
   const stateKey = `oauth_state:${state}`;
+
   const savedState = await env.PULSE_AI_TOKENS.get(stateKey);
 
   if (!savedState) {
@@ -135,6 +150,7 @@ async function handleYouTubeCallback(request, env) {
 
   await env.PULSE_AI_TOKENS.delete(stateKey);
 
+  // EXCHANGE GOOGLE AUTHORIZATION CODE
   const tokenResponse = await fetch(GOOGLE_TOKEN_URL, {
     method: "POST",
     headers: {
@@ -154,10 +170,11 @@ async function handleYouTubeCallback(request, env) {
   if (!tokenResponse.ok || !tokens.access_token) {
     return page(
       "Connection failed",
-      "Google could not complete the token exchange. Please try again."
+      `Google token exchange failed. HTTP ${tokenResponse.status}. ${tokens.error_description || tokens.error || "Unknown error."}`
     );
   }
 
+  // PRESERVE EXISTING REFRESH TOKEN
   const previous = await env.PULSE_AI_TOKENS.get(
     TOKEN_KEY,
     "json"
@@ -167,6 +184,7 @@ async function handleYouTubeCallback(request, env) {
     tokens.refresh_token = previous.refresh_token;
   }
 
+  // RETRIEVE YOUTUBE CHANNEL
   const channelResponse = await fetch(
     "https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true",
     {
@@ -178,19 +196,31 @@ async function handleYouTubeCallback(request, env) {
 
   const channelData = await channelResponse.json();
 
+  // IMPROVED CHANNEL ERROR REPORTING
   if (!channelResponse.ok) {
+    const apiError = channelData.error || {};
+    const reason = apiError.errors?.[0]?.reason || "Unknown";
+
     return page(
       "Channel lookup failed",
-      "Authorization succeeded, but PULSE AI could not retrieve your channel details."
+      `YouTube API error: HTTP ${channelResponse.status}. ${apiError.message || "No additional details provided."} Reason: ${reason}`
     );
   }
 
   const channel = channelData.items?.[0];
 
+  if (!channel) {
+    return page(
+      "No YouTube channel found",
+      "Google authorization succeeded, but no YouTube channel was returned for this account. Check that you have created a YouTube channel and try again."
+    );
+  }
+
+  // SAVE CONNECTION
   const connection = {
     connected: true,
-    channelId: channel?.id || null,
-    channelTitle: channel?.snippet?.title || "YouTube Channel",
+    channelId: channel.id,
+    channelTitle: channel.snippet?.title || "YouTube Channel",
     access_token: tokens.access_token,
     refresh_token: tokens.refresh_token || null,
     expires_at: Date.now() + (tokens.expires_in * 1000),
@@ -212,11 +242,12 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
+    // HEALTH CHECK
     if (url.pathname === "/api/health") {
       return json({
         success: true,
         application: "PULSE AI",
-        version: "0.2.1",
+        version: "0.2.2",
         status: "online"
       });
     }
@@ -231,6 +262,7 @@ export default {
       });
     }
 
+    // START YOUTUBE OAUTH
     if (
       url.pathname === "/api/auth/youtube" &&
       request.method === "GET"
@@ -238,6 +270,7 @@ export default {
       return startYouTubeAuth(env);
     }
 
+    // GOOGLE OAUTH CALLBACK
     if (
       url.pathname === "/api/auth/youtube/callback" &&
       request.method === "GET"
@@ -245,6 +278,7 @@ export default {
       return handleYouTubeCallback(request, env);
     }
 
+    // UNKNOWN API ROUTES
     if (url.pathname.startsWith("/api/")) {
       return json({
         success: false,
@@ -252,6 +286,7 @@ export default {
       }, 404);
     }
 
+    // SERVE FRONTEND
     if (env.ASSETS) {
       return env.ASSETS.fetch(request);
     }
