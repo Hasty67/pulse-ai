@@ -23,7 +23,7 @@
   <!-- SIDEBAR -->
   <aside class="sidebar" id="sidebar">
 
-    <a href="#" class="brand">
+    <a href="#dashboard" class="brand">
       <span class="brand-icon">P</span>
       <span>PULSE<span class="brand-light"> AI</span></span>
     </a>
@@ -87,7 +87,8 @@
       <button class="mobile-menu" id="menuBtn">☰</button>
 
       <div class="breadcrumb">
-        Workspace <span>/</span> <strong id="breadcrumbName">Overview</strong>
+        Workspace <span>/</span>
+        <strong id="breadcrumbName">Overview</strong>
       </div>
 
       <div class="topbar-right">
@@ -99,7 +100,7 @@
       </div>
     </header>
 
-    <!-- DASHBOARD PAGE -->
+    <!-- DASHBOARD -->
     <section class="page active-page" id="dashboard">
 
       <div class="welcome-row">
@@ -114,7 +115,6 @@
         </button>
       </div>
 
-      <!-- STATS -->
       <div class="stats-grid">
 
         <div class="stat-card">
@@ -155,7 +155,6 @@
 
       </div>
 
-      <!-- CONTENT AREA -->
       <div class="content-grid">
 
         <div class="panel activity-panel">
@@ -188,7 +187,7 @@
             <div class="platform-icon youtube">▶</div>
             <div class="channel-details">
               <strong>YouTube</strong>
-              <span id="youtubeStatus">Not connected</span>
+              <span id="youtubeStatus">Checking connection...</span>
             </div>
             <span class="channel-indicator" id="youtubeIndicator"></span>
           </div>
@@ -218,7 +217,6 @@
 
       </div>
 
-      <!-- QUICK ACTIONS -->
       <div class="panel quick-panel">
         <div class="panel-heading">
           <div>
@@ -254,13 +252,17 @@
 
     <!-- VIDEO LIBRARY -->
     <section class="page" id="library">
+
       <div class="page-heading">
         <div>
           <div class="eyebrow">CONTENT MANAGEMENT</div>
           <h1>Video Library</h1>
           <p class="subtitle">Manage your videos before sending them out.</p>
         </div>
-        <button class="primary-btn" id="libraryUpload">＋ Upload video</button>
+
+        <button class="primary-btn" id="libraryUpload">
+          ＋ Upload video
+        </button>
       </div>
 
       <div class="panel">
@@ -270,6 +272,7 @@
             <p>All imported and uploaded content</p>
           </div>
         </div>
+
         <div id="videoLibrary" class="library-grid">
           <div class="empty-state">
             <div class="empty-icon">▣</div>
@@ -278,10 +281,12 @@
           </div>
         </div>
       </div>
+
     </section>
 
     <!-- SCHEDULE -->
     <section class="page" id="schedule">
+
       <div class="page-heading">
         <div>
           <div class="eyebrow">AUTOMATION CENTER</div>
@@ -296,8 +301,12 @@
             <h2>Upcoming publications</h2>
             <p>Your scheduled content queue</p>
           </div>
-          <button class="primary-btn" id="scheduleBtn">＋ Schedule post</button>
+
+          <button class="primary-btn" id="scheduleBtn">
+            ＋ Schedule post
+          </button>
         </div>
+
         <div id="scheduleList" class="activity-list">
           <div class="empty-state">
             <div class="empty-icon">◷</div>
@@ -306,10 +315,12 @@
           </div>
         </div>
       </div>
+
     </section>
 
-    <!-- CHANNELS -->
+    <!-- CONNECTED CHANNELS -->
     <section class="page" id="channels">
+
       <div class="page-heading">
         <div>
           <div class="eyebrow">SOCIAL INTEGRATIONS</div>
@@ -324,8 +335,12 @@
           <div class="platform-icon youtube large-platform">▶</div>
           <h2>YouTube</h2>
           <p>Connect your YouTube channel to prepare and publish videos.</p>
-          <div class="connection-label" id="youtubeConnectionLabel">Not connected</div>
-          <button class="primary-btn full-btn" id="connectYoutube">Connect YouTube</button>
+          <div class="connection-label" id="youtubeConnectionLabel">
+            Checking connection...
+          </div>
+          <button class="primary-btn full-btn" id="connectYoutube">
+            Connect YouTube
+          </button>
         </div>
 
         <div class="panel platform-card disabled-platform">
@@ -333,7 +348,9 @@
           <h2>Instagram</h2>
           <p>Publish eligible content to your professional Instagram account.</p>
           <div class="connection-label">Integration planned</div>
-          <button class="secondary-btn full-btn" disabled>Coming soon</button>
+          <button class="secondary-btn full-btn" disabled>
+            Coming soon
+          </button>
         </div>
 
         <div class="panel platform-card disabled-platform">
@@ -341,14 +358,18 @@
           <h2>TikTok</h2>
           <p>Send short-form content to your TikTok account.</p>
           <div class="connection-label">Integration planned</div>
-          <button class="secondary-btn full-btn" disabled>Coming soon</button>
+          <button class="secondary-btn full-btn" disabled>
+            Coming soon
+          </button>
         </div>
 
       </div>
+
     </section>
 
     <!-- ANALYTICS -->
     <section class="page" id="analytics">
+
       <div class="page-heading">
         <div>
           <div class="eyebrow">PERFORMANCE CENTER</div>
@@ -360,12 +381,17 @@
       <div class="panel analytics-placeholder">
         <div class="empty-icon">↗</div>
         <h2>Your growth starts here</h2>
-        <p>Once your YouTube integration is connected and videos are published, we can retrieve eligible performance data.</p>
+        <p>
+          Once your YouTube integration is connected and videos are published,
+          we can retrieve eligible performance data.
+        </p>
       </div>
+
     </section>
 
     <!-- SETTINGS -->
     <section class="page" id="settings">
+
       <div class="page-heading">
         <div>
           <div class="eyebrow">WORKSPACE MANAGEMENT</div>
@@ -376,19 +402,23 @@
 
       <div class="panel settings-card">
         <h2>Account information</h2>
-        <label>Workspace name</label>
+        <label for="workspaceName">Workspace name</label>
         <input type="text" id="workspaceName" value="My Creator Workspace">
         <button class="primary-btn" id="saveSettings">Save settings</button>
       </div>
 
       <div class="panel settings-card">
         <h2>Publishing preferences</h2>
-        <p>Automatic publishing will become available after connecting and authorizing your social accounts.</p>
+        <p>
+          Automatic publishing will become available after connecting
+          and authorizing your social accounts.
+        </p>
         <div class="channel-row">
           <strong>Publishing mode</strong>
           <span class="coming-soon">Coming soon</span>
         </div>
       </div>
+
     </section>
 
     <footer class="footer">
@@ -397,60 +427,205 @@
     </footer>
 
   </main>
+
 </div>
 
-<!-- UPLOAD MODAL -->
+<!-- =====================================
+     YOUTUBE PUBLISHING STUDIO
+===================================== -->
+
 <div class="modal-overlay" id="uploadModal">
-  <div class="modal">
+
+  <div class="modal upload-studio">
+
     <button class="modal-close" data-close="uploadModal">×</button>
-    <div class="eyebrow">CONTENT IMPORT</div>
-    <h2>Add a video</h2>
-    <p>Upload a video to your local preview library.</p>
+
+    <div class="eyebrow">PULSE AI · PUBLISHING STUDIO</div>
+
+    <h2>Upload your video</h2>
+
+    <p>Prepare your content and publish directly to YouTube.</p>
 
     <form id="uploadForm">
-      <label>Video title</label>
-      <input type="text" id="videoTitle" placeholder="Enter video title" required>
 
-      <label>Choose video</label>
-      <input type="file" id="videoFile" accept="video/*" required>
+      <!-- VIDEO FILE -->
+      <div class="upload-dropzone" id="uploadDropzone">
 
-      <button type="submit" class="primary-btn full-btn">Add to library</button>
+        <div class="upload-symbol">↑</div>
+
+        <h3>Select your video</h3>
+
+        <p>Choose a video file from your device.</p>
+
+        <input
+          type="file"
+          id="videoFile"
+          accept="video/*"
+          required
+        >
+
+        <div id="selectedFileName">
+          No video selected
+        </div>
+
+        <video
+          id="videoPreview"
+          controls
+          hidden
+          style="width:100%;max-height:220px;margin-top:15px;border-radius:12px;"
+        ></video>
+
+      </div>
+
+      <!-- TITLE -->
+      <label for="videoTitle">Video title</label>
+
+      <input
+        type="text"
+        id="videoTitle"
+        maxlength="100"
+        placeholder="Give your video a title"
+        required
+      >
+
+      <!-- DESCRIPTION -->
+      <label for="videoDescription">Description</label>
+
+      <textarea
+        id="videoDescription"
+        maxlength="5000"
+        rows="4"
+        placeholder="Tell viewers what your video is about..."
+      ></textarea>
+
+      <!-- VISIBILITY -->
+      <label for="videoPrivacy">Visibility</label>
+
+      <select id="videoPrivacy">
+        <option value="private">Private — only you</option>
+        <option value="unlisted">Unlisted — anyone with the link</option>
+        <option value="public">Public — everyone</option>
+      </select>
+
+      <!-- YOUTUBE DESTINATION -->
+      <div class="upload-destination">
+
+        <div class="platform-icon youtube">▶</div>
+
+        <div>
+          <strong>YouTube</strong>
+          <span id="uploadChannelStatus">
+            Checking connection...
+          </span>
+        </div>
+
+      </div>
+
+      <!-- UPLOAD PROGRESS -->
+      <div id="uploadProgressContainer" hidden>
+
+        <div class="upload-progress-heading">
+
+          <span id="uploadProgressLabel">
+            Preparing upload...
+          </span>
+
+          <strong id="uploadProgressPercent">0%</strong>
+
+        </div>
+
+        <progress
+          id="uploadProgress"
+          value="0"
+          max="100"
+        ></progress>
+
+      </div>
+
+      <!-- UPLOAD RESULT -->
+      <div
+        id="uploadResult"
+        role="status"
+        aria-live="polite"
+      ></div>
+
+      <!-- PUBLISH -->
+      <button
+        type="submit"
+        class="primary-btn full-btn"
+        id="publishVideoBtn"
+      >
+        ▶ Publish to YouTube
+      </button>
+
     </form>
+
   </div>
+
 </div>
 
-<!-- SCHEDULE MODAL -->
+<!-- =====================================
+     SCHEDULE MODAL
+===================================== -->
+
 <div class="modal-overlay" id="scheduleModal">
+
   <div class="modal">
+
     <button class="modal-close" data-close="scheduleModal">×</button>
+
     <div class="eyebrow">CONTENT AUTOMATION</div>
+
     <h2>Schedule a post</h2>
+
     <p>Choose a video and set its planned publication time.</p>
 
     <form id="scheduleForm">
-      <label>Select video</label>
+
+      <label for="scheduleVideo">Select video</label>
+
       <select id="scheduleVideo" required>
         <option value="">Choose a video</option>
       </select>
 
-      <label>Publication date and time</label>
-      <input type="datetime-local" id="scheduleDate" required>
+      <label for="scheduleDate">Publication date and time</label>
 
-      <label>Platform</label>
+      <input
+        type="datetime-local"
+        id="scheduleDate"
+        required
+      >
+
+      <label for="schedulePlatform">Platform</label>
+
       <select id="schedulePlatform">
         <option value="YouTube">YouTube</option>
       </select>
 
-      <button type="submit" class="primary-btn full-btn">Add to schedule</button>
+      <button type="submit" class="primary-btn full-btn">
+        Add to schedule
+      </button>
+
     </form>
+
   </div>
+
 </div>
 
+<!-- TOAST -->
 <div class="toast" id="toast"></div>
 
-<input type="file" id="hiddenVideoInput" accept="video/*" hidden>
+<!-- HIDDEN FILE INPUT -->
+<input
+  type="file"
+  id="hiddenVideoInput"
+  accept="video/*"
+  hidden
+>
 
+<!-- APPLICATION SCRIPT -->
 <script src="app.js"></script>
 
 </body>
 </html>
+
